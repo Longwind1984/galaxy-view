@@ -4,10 +4,10 @@
 
 ---
 
-## 2026-12-09 · 准备发布 `0.7.0`：小库星空方块修复（#22）、2D 配色导入重构（#23）、缩放分级标签（PR #16）与门面翻新
+## 2026-12-09 · 发布 `0.7.0`：小库星空方块修复（#22）、2D 配色导入重构（#23）、缩放分级标签（PR #16）与门面翻新
 
 ### 做了什么
-完成第 3 轮社区巡检（商店累计下载 24,607 次）并在分支 `release/0.7.0` 完成 `0.7.0` 全部研发、门面翻新与自动化验证：
+**`0.7.0` 已通过 GitHub Actions 正式发布为 Latest**：https://github.com/Longwind1984/galaxy-view/releases/tag/0.7.0 （工作流 [#48272191109](https://github.com/Longwind1984/galaxy-view/actions/runs/48272191109)，含 build provenance attestation）。同时完成第 3 轮社区巡检（商店累计下载 24,607 次）与门面翻新：
 1. **修掉新手小库满屏像素方块（#22）**：背景星点、空间浮星与浅色纸尘改挂纯内存生成的 32×32 圆形径向 `DataTexture`（零 DOM 依赖、零额外 draw call），`fieldStarSize` 按库体积动态缩放，并把星空球壳半径下限提到 `1600`——18 篇小库实测已变成铺满全屏的细腻深空星群，彻底消除方块与“雪球边界”。
 2. **修掉 2D 图谱配色导入失配（#23）**：重写颜色组查询解析器，完整对齐 Obsidian 2D 图谱语法——支持带引号含空格路径（`path:"Daily Notes"`）、大小写不敏感匹配、`file:`、`tag:#...`（含子标签）与 `-` 取反；导入后同步重置 `colorTheme = 'imported'` 并刷新面板下拉框；仅当颜色组含 `tag:` 规则时按需读标签元数据，无规则仍保持零标签读取成本。
 3. **重切合入缩放分级节点名（PR #16，保留 `@ArMen56k` 署名）**：默认关闭，开启后总览仅显重要枢纽、拉近逐步浮现更多笔记名；相比原 PR 补齐了 4 项工程硬化——单轮扫描硬上限 600、DOM 节点池复用（防 120ms 抖动）、CJK 全角宽字符碰撞估算（防中文重叠）、聚焦模式与 Tag Lens 自动跳过被调暗背景节点，且字号改走 5 档 CSS class（严守无 JS 注入样式红线）。
@@ -19,11 +19,12 @@
 - **Demo 选个人站导流 + 仓内高质量静动图（方案 A），否决仓内再维护独立 HTML Demo（方案 B）**：消除重复维护面并把 GitHub/小红书流量汇聚到 `ricksi.com/projects/galaxy-view`。
 
 ### 当前状态
-- 分支 `release/0.7.0`：`npm test` 20/20 文件 147/147 项全绿；`npm run lint` 0 error（仅 2 条既有 warning）；`npm run build` 通过，`dist/main.js`（809 KB）零开发期命令残留；18 篇小库 WebGL 渲染图目视验收通过。
-- 版本号已同步升至 `0.7.0`（`manifest.json` / `package.json` / `versions.json`）。
+- `main` = `9d11944`（tag `0.7.0`），GitHub Release `0.7.0` 已为 Latest；远端三件套与本地 `dist/` 逐字节一致（`main.js` SHA-256 `64443378…f1cf55`、`manifest.json` `644c3932…27fa5b`、`styles.css` `548ffaeb…674a488`）。
+- 自动化校验全绿：`npm test` 20/20 文件 147/147 项通过；`npm run lint` 0 error（仅 2 条既有 warning）；`npm run build` 通过，`dist/main.js` 零开发期命令残留；18 篇小库 WebGL 渲染图目视验收通过；#22/#23 已由提交自动关闭。
 
 ### 未尽事项与已知问题
-- 需同步推送并合入 `main`、推 `0.7.0` tag 触发 CI 发布、更新 GitHub Repo `description`/`homepage`/`topics` 并收尾开放 Issue/PR（#22/#23/PR #16/PR #8/#14/#6/#21）。
+- 本机 `gh` CLI keyring token 仍被 GitHub 拒绝（`The token in keyring is invalid`），因此需 Rick 在终端执行 `gh auth refresh -h github.com` 后跑一遍已准备好的收口脚本，完成仓库 `description`/`homepage`/`topics` 更新以及 #22/#23/PR #16/PR #8/#14/#6/#21 的社区回复与关闭。
+- `fleet` 远端（`win11-wsl`）发版时离线，上线后可补 `git push fleet main 0.7.0`。
 - `0.8.0` 待立项实现 #21 Local Graph View。
 
 ### 文件级变更清单

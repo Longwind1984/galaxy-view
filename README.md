@@ -2,84 +2,112 @@
 
 A cinematic 3D graph view for [Obsidian](https://obsidian.md) — fly through your vault like NASA's [Eyes on Asteroids](https://eyes.nasa.gov/apps/asteroids/#/home).
 
-<img width="2940" height="1846" alt="image" src="https://github.com/user-attachments/assets/f774e286-e5d5-41b8-819f-fbf97153ea8a" />
+[![Obsidian Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%237c3aed&label=downloads&query=%24%5B%22galaxy-view%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)](https://obsidian.md/plugins?id=galaxy-view)
+[![Latest Release](https://img.shields.io/github/v/release/Longwind1984/galaxy-view?color=46d4dc)](https://github.com/Longwind1984/galaxy-view/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live 3D Demo](https://img.shields.io/badge/Live_3D_Demo-Try_in_Browser-0ea5e9)](https://ricksi.com/projects/galaxy-view)
 
+> **[Try the Live Interactive 3D Demo in your browser →](https://ricksi.com/projects/galaxy-view)** · 中文文档见 [README.zh.md](README.zh.md)
 
+<p align="center">
+  <img src="docs/assets/hero-galaxy.jpg" alt="Galaxy View — 3D knowledge galaxy in Hubble deep space" width="100%" />
+</p>
 
 Your notes become a galaxy: luminous nodes colored by your graph groups, thin desaturated link filaments, a slowly rotating starfield, and a camera that glides instead of jumps. Beauty and playfulness are part of productivity.
 
-> 中文文档见 [README.zh.md](README.zh.md)。
+<p align="center">
+  <img src="docs/assets/galaxy-preview.gif" alt="Galaxy View 3D orbit preview" width="76%" />
+</p>
+
+### Visual Modes & Style Presets
+
+<p align="center">
+  <img src="docs/assets/presets-showcase.jpg" alt="Galaxy View presets — Hubble Deep Space, Spiral Aurora, Focus Mode, and Daylight Ink-on-Paper" width="100%" />
+</p>
 
 ## Highlights
 
-- **Fast on real vaults** — 3,000+ notes / 20,000+ links render at 60 fps in under 10 draw calls. The force simulation runs in a Web Worker: zero main-thread jank, even during layout.
-- **Cinematic camera** — click a note to fly to it (the camera arrives off-axis and immediately starts orbiting, sweeping across the side where its neighbors cluster), idle cruise with organic drift, a reveal animation that blooms the galaxy out of the center on open.
-- **Playable physics** — repulsion, link distance/strength, center pull, and a *flatten* force that turns the cloud into a spiral-galaxy disc. Drag a slider and watch the universe rearrange in real time.
-- **Curved links & deep-space backdrop** — links can arc away from the galactic core (slider, 0 = straight); the backdrop splits into four stackable layers: star shell, nebula veil (baked once, tinted by your color theme), drifting field stars (parallax), and cluster mist (colored clouds hugging dense clusters). All woven into the presets, each layer customizable.
-- **Style & color presets** — eight hand-drawn bundles (Galaxy, Spiral, Orbits, Deep Field, Nebula, Minimal, Fireworks, Supernova) that differ across backdrop layers, palette, node size, physics, bloom, and link curvature; hover to preview live, click to apply. Save your own presets (reorder / delete), plus color themes (Hubble deep field, neon, sunset film, cyberpunk, Matrix, aurora) or import the color groups from your core 2D graph.
-- **Guided navigation** — **Wander**, a hands-off cinematic auto-tour that drifts between your notable and long-unseen notes, and **Connect two**, which flies the shortest link path between any two notes.
-- **Focus mode** — selecting a note dims everything but its neighborhood (optionally out to the 2nd degree), highlights its links at full saturation, and shows a draggable, collapsible card with backlinks, tags, and a snippet.
-- **Markdown and Canvas in one graph** — `.md` notes and `.canvas` boards both participate in the vault graph; Canvas files keep graph navigation and file actions without pretending their JSON is note prose.
-- **Tag Lens, colors & bounded hubs** — tags stay off by default. Enable their own section to focus the graph from the top-12 chips, optionally color notes by primary tag, or add only the top 5–50 tag hubs. Each layer persists independently; no tag work runs while the master switch is off.
-- **Six-language UI** — English / 中文 / Deutsch / Italiano / Español / Português, auto-detecting your Obsidian language and switchable in the panel.
-- **Filter by clicking, not by typing** — the Filter section lists your top-level folders with their node color and note count: click one to hide it, hover for *only*. It's the legend the graph never had and the filter at the same time. A collapsed text field handles what a legend can't express — cross-cutting name patterns like `-file:Index`.
-- **Search & navigate** — fuzzy search flies you to any note; `WASD`/`Q`/`E` free flight; right-drag or ⌘-drag to pan; `F`/`R`/`ESC` shortcuts.
-- **Mobile aware** — automatic quality tier on phones (no postprocessing, top-1500 nodes by degree, bottom-sheet cards) keeps it smooth on iOS and Android.
-- **Two visual directions** — always-dark deep space, or theme-adaptive with a designed ink-on-paper light mode.
+- **Fast on real vaults** — 3,000+ notes / 20,000+ links render at 60 fps in under 20 draw calls. Force layout runs in a Web Worker: zero main-thread jank, even while forming.
+- **Cinematic camera** — click a note to fly to it (arrives off-axis and starts orbiting across its densest neighbor side), idle cruise with organic drift, and a GPU reveal animation that blooms your galaxy from the center on open.
+- **Playable physics** — repulsion, link distance/strength, center pull, flatten, plus `coreGravity` and `spiral` forces that shape your vault into a bright galactic core with sweeping spiral arms. Drag any slider to watch the universe rearrange live.
+- **Curved links & four-layer deep-space backdrop** — links arc away from the galactic core (`0` = straight); the backdrop splits into four independent layers: star shell, baked theme-tinted nebula veil, parallax drifting stars, and cluster mist.
+- **Eight style presets & color themes** — Galaxy, Spiral, Orbits, Deep Field, Nebula, Minimal, Fireworks, and Supernova; hover to preview live, click to apply, or save and reorder your own presets. Pair with six built-in color palettes (Hubble, Neon, Sunset Film, Cyberpunk, Matrix, Aurora) or import your core 2D graph color groups (including quoted folder paths with spaces, `file:`, and `tag:` queries).
+- **Focus mode** — selecting a note dims everything outside its 1st/2nd-degree neighborhood, illuminates its curved links at full saturation, and opens a draggable, collapsible card with backlinks, tags, and an excerpt.
+- **Zoom-aware hierarchical labels** — optional map-like label mode (off by default): keeps major hubs named at overview distance and progressively reveals smaller notes as you zoom in, with CJK-aware collision avoidance and automatic focus/Tag Lens filtering.
+- **Guided navigation** — **Wander** auto-cruises through important and long-unseen notes; **Connect two** flies along the shortest link path between any two notes.
+- **Filter by clicking, not by typing** — the Filter section lists top-level folders with their live node color and count: click to hide, hover for *only*. Cross-cutting patterns (`-file:Index`) live in a collapsed search box underneath.
+- **Tag Lens, tag colors & bounded hubs** — opt-in Tags section: click any of the top 12 tag chips to focus matching notes and links, color notes by primary tag, or add 5–50 top tag hubs. Zero tag overhead while disabled.
+- **Markdown and Canvas in one graph** — `.md` notes and `.canvas` boards both appear in the graph; Canvas `file` cards link directly to vault files without exposing raw JSON as excerpts.
+- **Two visual directions** — always-dark **Deep Space**, or **Match theme** with a dedicated warm **Daylight** ink-on-paper cartographic mode.
+- **Mobile aware** — automatic mobile tier (top-1,500 nodes by degree, bottom-sheet cards, touch-optimized) stays smooth on iOS and Android.
+- **Six-language UI** — English / 中文 / Deutsch / Italiano / Español / Português, auto-detected or switchable in-panel.
 
 ## Install
 
-**From the community plugin store**: search for "Galaxy view".
+1. **Community Plugin Store (recommended)**: Open Obsidian → **Settings → Community plugins → Browse**, search for **`Galaxy View`**, install and enable.
+2. **Via BRAT**: Add `Longwind1984/galaxy-view` in the BRAT plugin.
+3. **Manual**: Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Longwind1984/galaxy-view/releases/latest) into `<vault>/.obsidian/plugins/galaxy-view/`, then enable it in Settings → Community plugins.
 
-**Via BRAT**: add `Longwind1984/galaxy-view` in the BRAT plugin.
+## Controls & Shortcuts
 
-**Manual**: download `main.js`, `manifest.json`, `styles.css` from the latest release into `<vault>/.obsidian/plugins/galaxy-view/`, then enable it in Settings → Community plugins.
+Click the **orbit icon** in the left ribbon, or run **`Open Galaxy View`** from the Command Palette.
 
-## Usage
+| Action | Desktop Control |
+| --- | --- |
+| Orbit / Zoom | Left-drag / Scroll wheel |
+| Pan | Right-drag, or `⌘` / `⇧` + Left-drag |
+| Free flight | `W` `A` `S` `D` · `Q` / `E` (up / down) · hold `Shift` for ×3 speed |
+| Select & orbit node | Click a star (double-click to open note) |
+| Fly to selection / Overview / Cancel | `F` / `R` / `Esc` |
+| Reset any slider | Double-click slider track |
 
-Click the orbit icon in the ribbon, or run the command "Open galaxy view". The control panel (top-left) contains quick actions and presets, then separate **Filter** and **Tags** sections, collapsible appearance / deep-space / bloom / physics controls, a navigation zone (auto-orbit, Wander, Connect two), and advanced options. Hover any slider and double-click to reset it; everything persists.
+## Usage Details
 
 ### Filter
 
-The Filter section lists every top-level folder with the color its notes carry in the graph and how many there are:
+The **Filter** section doubles as your folder color legend:
 
-- **Click a folder** to hide it — its notes and their links leave the graph.
-- **Hover → "only"** to isolate one folder; click again to restore.
-- **Show all** (in the section header) brings everything back.
-- The unresolved and orphan toggles live here too — they answer the same question: which notes enter the graph.
+- **Click a folder** to hide its notes and links.
+- **Hover → "only"** to isolate that folder; click again to restore.
+- **Show all** restores all hidden folders in one click.
+- Unresolved links and orphan notes toggles live in the same section.
 
-Colors match the graph exactly, including groups imported from your core 2D graph, while folder coloring is active. If **Tag colors** is enabled, the graph deliberately switches to primary-tag colors; the folder swatches remain as stable folder identities for filtering.
-
-**By name** (collapsed, under the folder list) covers what a folder list can't — patterns that cut across folders:
+Expand **By name** for cross-cutting path/filename patterns (case-insensitive, never reads note bodies):
 
 | Query | Keeps |
 | --- | --- |
-| `Index` | notes whose **path or name** contains "index" |
-| `file:Index` | notes whose **filename** contains "index" |
-| `path:Daily/` | notes under a path containing "daily/" |
-| `-file:Index` | everything **except** those filenames |
-| `"star wars"` | a phrase with spaces |
-| `Index -path:Daily` | both terms (terms are ANDed) |
-
-Matching is case-insensitive and substring-based. Note contents are not searched — the filter reads only paths and filenames, which is what keeps it instant on large vaults.
+| `Index` | path or filename contains "index" |
+| `file:Index` | filename contains "index" |
+| `path:Daily/` | path contains "daily/" |
+| `-file:Index` | everything except matching filenames |
+| `"star wars"` | phrase with spaces |
+| `Index -path:Daily` | both terms (implicit AND) |
 
 ### Tags
 
-Tags are a separate exploration layer, not another text filter. Turn **Show tags** on to read the existing Obsidian tag metadata and reveal the top 12 chips ranked by note count; an active tag that later falls below the cutoff stays appended until cleared. Selecting a chip activates one Tag Lens, keeping matching notes and their relevant links bright; selecting it again clears the Lens. An ordinary node selection temporarily takes precedence, and clearing that selection restores the Lens.
+Enable **Show tags** in the **Tags** section to reveal the top 12 tags ranked by note count:
 
-- **Tag colors** colors each tagged note by its first tag. The color is derived from the tag name, so adding or reranking tags does not recolor existing ones; untagged notes keep their normal folder/imported color.
-- **Tag hubs** adds only the most-used tag nodes and their note links. The slider is hard-bounded to **5–50**; hubs are off by default and create no hidden layout nodes or forces while disabled.
-- **Reset tags** clears the Lens and restores tag colors, hubs, and the hub limit without touching filters, presets, or navigation.
+- **Tag Lens**: click a chip to highlight matching notes and their connecting links; click again to clear. Selecting a single note temporarily overrides the Lens and restores it when cleared.
+- **Tag colors**: colors tagged notes stably by their primary tag; untagged notes keep folder/imported colors.
+- **Tag hubs**: adds the top **5–50** tags as hub nodes connected to their notes (off by default).
+- **Reset tags**: clears Tag Lens and tag options without touching filters, presets, or camera.
 
-All three features reuse the same metadata read performed by **Show tags**. There is no second tag extraction path, and the hub name deliberately avoids collision with Galaxy View's deep-space nebula layer.
+### File Support
 
-### File support
+Markdown notes use Obsidian's resolved link index. For `.canvas` boards, Galaxy View parses `file` cards once on open and incrementally updates only changed canvases on edit, keeping navigation and file actions without showing raw JSON as note prose.
 
-Markdown notes use Obsidian's resolved link index. Obsidian 1.13.1 does not expose equivalent metadata for Canvas, so Galaxy View reads each Canvas JSON once at startup and treats its `file` cards as links from the Canvas board to those vault files. Later Canvas edits are debounced and reread only for the changed board, with the last valid parse retained during partial writes. Markdown-only metadata such as tags and snippets is never requested from a Canvas file, so Canvas cards keep date, graph statistics, open, and focus actions without displaying raw JSON as a note excerpt.
+## FAQ
+
+- **How do I enable the light "Ink on Paper" (Daylight) mode?**
+  Switch **Visual mode** to **Match theme** (in the panel or plugin settings) while using a light Obsidian theme.
+- **My 2D graph color groups have folder names with spaces or `tag:` rules — are they supported?**
+  Yes. Click **Import 2D colors** under Appearance; quoted paths (`path:"Daily Notes"`), case-insensitive `path:`/`file:`, `tag:#...`, and `-` negations are matched top-to-bottom like core Graph View.
+- **Does Galaxy View work on phones and large vaults?**
+  Yes. Desktop vaults with 3,000+ notes run at 60 fps via aggregated GPU rendering and a Web Worker layout; mobile devices automatically switch to the mobile quality tier (top 1,500 most-linked nodes, bottom-sheet cards).
 
 ## Privacy
 
-No network requests, no telemetry. The plugin reads your vault's link graph and (optionally, read-only) the core graph's color groups from `.obsidian/graph.json`.
+Zero network requests, zero telemetry. Galaxy View reads only your local vault graph and (optionally, read-only) color groups from `.obsidian/graph.json`.
 
 ## License
 

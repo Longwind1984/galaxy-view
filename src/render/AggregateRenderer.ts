@@ -32,7 +32,7 @@ import {
 } from './shaders';
 import { linkColor, fallbackColorFn } from './palette';
 import type { NodeColorFn } from './palette';
-import { buildFieldStars, buildStarfield, disposeStarfield, Twinkler } from './starfield';
+import { buildFieldStars, buildStarfield, createStarDiscTexture, disposeStarfield, fieldStarSize, Twinkler } from './starfield';
 import { fillLinkPositions, fillRevealLinkAttributes, segsFor } from './linkCurves';
 import { fitGraphPositions, GRAPH_FIT_RADIUS_FACTOR } from './graphTransform';
 import { ClusterClouds, NebulaDome } from './nebula';
@@ -144,7 +144,7 @@ export class AggregateRenderer {
 		this.scene.background = new Color(this.tokens.background);
 		this.camera = new PerspectiveCamera(60, 1, 0.5, 50_000);
 
-		const sf = buildStarfield(graphRadiusEstimate * 6.5);
+		const sf = buildStarfield(Math.max(graphRadiusEstimate * 6.5, 1600));
 		this.starfield = sf.group;
 		this.twinkler = sf.twinkler;
 		this.scene.add(this.starfield);
@@ -749,6 +749,7 @@ export class AggregateRenderer {
 	private disposeFieldStars(): void {
 		if (!this.fieldStars) return;
 		this.fieldStars.geometry.dispose();
+		this.fieldStars.material.map?.dispose();
 		this.fieldStars.material.dispose();
 		this.scene.remove(this.fieldStars);
 		this.fieldStars = null;
@@ -768,10 +769,12 @@ export class AggregateRenderer {
 		geo.setAttribute('position', new BufferAttribute(pos, 3));
 		const mat = new PointsMaterial({
 			color: new Color('#d8d4cb'),
-			size: 1.6,
+			size: fieldStarSize(R) * 0.8,
 			sizeAttenuation: true,
+			map: createStarDiscTexture(),
+			alphaTest: 0.02,
 			transparent: true,
-			opacity: 0.5,
+			opacity: 0.55,
 			depthWrite: false,
 		});
 		this.motes = new Points(geo, mat);
@@ -843,7 +846,7 @@ export class AggregateRenderer {
 		const rotation = this.starfield.rotation.y;
 		disposeStarfield(this.starfield);
 		this.scene.remove(this.starfield);
-		const sf = buildStarfield(this.graphRadiusEstimate * 6.5, tier.starScale);
+		const sf = buildStarfield(Math.max(this.graphRadiusEstimate * 6.5, 1600), tier.starScale);
 		this.starfield = sf.group;
 		this.twinkler = sf.twinkler;
 		this.starfield.visible = visible;
@@ -1022,7 +1025,9 @@ export class AggregateRenderer {
 		}
 		if (this.motes) {
 			this.motes.geometry.dispose();
-			(this.motes.material as PointsMaterial).dispose();
+			const motesMat = this.motes.material as PointsMaterial;
+			motesMat.map?.dispose();
+			motesMat.dispose();
 			this.scene.remove(this.motes);
 			this.motes = null;
 		}

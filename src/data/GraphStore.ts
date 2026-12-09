@@ -34,6 +34,7 @@ export class GraphStore extends Component {
 	private includeUnresolved = false;
 	private includeOrphans = true;
 	private includeTags = false;
+	private includeColorTags = false;
 	private showTagHubs = false;
 	private tagHubLimit = 20;
 	/** 笔记过滤（#11）：文件夹显隐（图例，主）＋ 文本查询（逃生口，次） */
@@ -218,6 +219,13 @@ export class GraphStore extends Component {
 		this.rebuild(true);
 	}
 
+	/** 仅当导入的 2D 颜色组里包含 tag:/# 查询时按需读取标签，不影响标签枢纽与总闸默认零成本。 */
+	setColorGroupsNeedTags(v: boolean, rebuildNow = true): void {
+		if (v === this.includeColorTags) return;
+		this.includeColorTags = v;
+		if (rebuildNow && !this.includeTags) this.rebuild(true);
+	}
+
 	/** showTags 是数据总闸；总闸关闭时只记设置，不为无效 hubs 白重建。 */
 	setTagHubs(show: boolean, limit: number): void {
 		const bounded = boundedTagHubLimit(limit);
@@ -289,7 +297,7 @@ export class GraphStore extends Component {
 
 	/** preservePositions=false 用于基准（全新确定性种子 → 完整冷布局） */
 	rebuild(preservePositions: boolean): void {
-		const withTags = this.includeTags; // 总闸关闭时不取 cache，chips/颜色/hubs 都无隐藏成本
+		const withTags = this.includeTags || this.includeColorTags; // 仅开启标签或 2D 颜色组含 tag: 时才读 cache
 		const all = selectGraphFiles(this.app.vault.getFiles());
 		this.folders = folderStats(all); // 图例：全量算，不受过滤影响（否则 chip 数字会互相跳）
 		// TFile 自带 path/basename，结构上就满足 FilterableRecord —— 先过滤再 map，
@@ -310,7 +318,7 @@ export class GraphStore extends Component {
 		const next = buildGraph(files, resolvedLinks, this.app.metadataCache.unresolvedLinks, {
 			includeUnresolved: this.includeUnresolved,
 			includeOrphans: this.includeOrphans,
-			includeTags: this.includeTags,
+			includeTags: withTags,
 			includeTagHubs: this.includeTags && this.showTagHubs,
 			tagHubLimit: this.tagHubLimit,
 			nodeCap: this.nodeCap,

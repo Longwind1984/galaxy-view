@@ -113,3 +113,11 @@ describe('mergeSettings Tag Lens', () => {
 		expect(mergeSettings({ tagHubLimit: 'many' }).tagHubLimit).toBe(20);
 	});
 });
+
+describe('mergeSettings adaptive labels (PR #16)', () => {
+	it('keeps the feature opt-in for existing vaults', () => {
+		expect(mergeSettings({}).adaptiveLabels).toBe(false);
+		expect(mergeSettings({ adaptiveLabels: true }).adaptiveLabels).toBe(true);
+		expect(mergeSettings({ adaptiveLabels: 'yes' }).adaptiveLabels).toBe(false);
+	});
+});

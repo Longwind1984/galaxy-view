@@ -14,7 +14,7 @@ import type { LayoutEngine } from '../layout/LayoutEngine';
 import { MainThreadForceLayout } from '../layout/MainThreadForceLayout';
 import { WorkerForceLayout } from '../layout/WorkerForceLayout';
 import { AggregateRenderer } from '../render/AggregateRenderer';
-import { makeNodeColorFn, makeTagColorFn, fallbackColorFn, assignFolderHues, folderCoveredByGroups, type NodeColorFn } from '../render/palette';
+import { makeNodeColorFn, makeTagColorFn, fallbackColorFn, assignFolderHues, folderCoveredByGroups, colorGroupsNeedTags, type NodeColorFn } from '../render/palette';
 import { DAYLIGHT, DEEP_SPACE } from '../render/presets';
 import { CameraDirector } from '../interactions/CameraDirector';
 import { TourDirector } from '../tour/TourDirector';
@@ -120,6 +120,7 @@ export class GraphController {
 			{ hiddenFolders: this.settings.hiddenFolders, query: this.settings.filterQuery },
 			() => this.onDataChanged(),
 		);
+		this.store.setColorGroupsNeedTags(colorGroupsNeedTags(this.settings.colorGroups), false);
 		await this.store.ensureCacheReady();
 		if (this.disposed) return;
 		this.store.rebuild(false);
@@ -223,7 +224,10 @@ export class GraphController {
 					this.wasSettled = false;
 				}
 				const { clientWidth: w, clientHeight: h } = this.contentEl;
-				this.overlay?.update(w, h);
+				const cameraDistance = this.director
+					? renderer.camera.position.distanceTo(this.director.target)
+					: this.graphRadius * 2.6;
+				this.overlay?.update(w, h, cameraDistance, now);
 			}
 			this.updateHud(now);
 			this.watchdog(now);
@@ -481,6 +485,7 @@ export class GraphController {
 		this.renderer?.setLinkCurve(s.look.linkCurve);
 		this.renderer?.setSizeMode(s.look.sizeBy);
 		this.renderer?.setStarfieldEnabled(s.showStarfield);
+		this.overlay?.setAdaptiveLabels(s.adaptiveLabels);
 		this.syncNebulaTint();
 		this.renderer?.setSpace(s.space);
 		if (this.renderer) this.renderer.twinkleFreq = s.look.twinkle;
@@ -728,9 +733,12 @@ export class GraphController {
 			return;
 		}
 		this.settings.colorGroups = groups;
+		this.settings.colorTheme = 'imported';
+		this.store.setColorGroupsNeedTags(colorGroupsNeedTags(groups));
 		this.applyColorFn(makeNodeColorFn(groups));
 		this.renderer?.recolor();
 		this.syncNebulaTint();
+		this.panel?.refreshAll();
 		this.saveSoon();
 		if (notify) new Notice(t('notice.imported', { n: groups.length }));
 	}
@@ -756,6 +764,7 @@ export class GraphController {
 			return dd === undefined ? SELECT_DIM.rest : dd === 0 ? SELECT_DIM.self : dd === 1 ? SELECT_DIM.d1 : SELECT_DIM.d2;
 		});
 		renderer.setSelectedLinks(linkTier1, linkTier2);
+		this.overlay?.setFocusFilter((i) => depthOf.has(i));
 		this.overlay?.setSelection(index, new Set(ring1));
 		if (fly) {
 			const pos = renderer.nodePosition(index, new Vector3());
@@ -798,10 +807,13 @@ export class GraphController {
 		if (!resolved.focus) {
 			this.renderer?.setFocus(null);
 			this.renderer?.setSelectedLinks([], []);
+			this.overlay?.setFocusFilter(null);
 			return;
 		}
 		this.renderer?.setFocus((index) => (resolved.focus?.nodeIndices.has(index) ? SELECT_DIM.self : SELECT_DIM.rest));
 		this.renderer?.setSelectedLinks(resolved.focus.linkIndices, []);
+		const lensNodes = resolved.focus.nodeIndices;
+		this.overlay?.setFocusFilter((index) => lensNodes.has(index));
 	}
 
 	private toggleTagLens(tagId: string): void {
@@ -979,6 +991,10 @@ export class GraphController {
 				this.renderer?.setLinkOpacity(this.settings.look.linkOpacity);
 				this.renderer?.setLinkCurve(this.settings.look.linkCurve);
 				if (this.renderer) this.renderer.twinkleFreq = this.settings.look.twinkle;
+				this.saveSoon();
+			},
+			onAdaptiveLabels: (on) => {
+				this.overlay?.setAdaptiveLabels(on);
 				this.saveSoon();
 			},
 			onSpace: () => {

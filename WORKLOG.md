@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-12-09 · 准备发布 `0.7.0`：小库星空方块修复（#22）、2D 配色导入重构（#23）、缩放分级标签（PR #16）与门面翻新
+
+### 做了什么
+完成第 3 轮社区巡检（商店累计下载 24,607 次）并在分支 `release/0.7.0` 完成 `0.7.0` 全部研发、门面翻新与自动化验证：
+1. **修掉新手小库满屏像素方块（#22）**：背景星点、空间浮星与浅色纸尘改挂纯内存生成的 32×32 圆形径向 `DataTexture`（零 DOM 依赖、零额外 draw call），`fieldStarSize` 按库体积动态缩放，并把星空球壳半径下限提到 `1600`——18 篇小库实测已变成铺满全屏的细腻深空星群，彻底消除方块与“雪球边界”。
+2. **修掉 2D 图谱配色导入失配（#23）**：重写颜色组查询解析器，完整对齐 Obsidian 2D 图谱语法——支持带引号含空格路径（`path:"Daily Notes"`）、大小写不敏感匹配、`file:`、`tag:#...`（含子标签）与 `-` 取反；导入后同步重置 `colorTheme = 'imported'` 并刷新面板下拉框；仅当颜色组含 `tag:` 规则时按需读标签元数据，无规则仍保持零标签读取成本。
+3. **重切合入缩放分级节点名（PR #16，保留 `@ArMen56k` 署名）**：默认关闭，开启后总览仅显重要枢纽、拉近逐步浮现更多笔记名；相比原 PR 补齐了 4 项工程硬化——单轮扫描硬上限 600、DOM 节点池复用（防 120ms 抖动）、CJK 全角宽字符碰撞估算（防中文重叠）、聚焦模式与 Tag Lens 自动跳过被调暗背景节点，且字号改走 5 档 CSS class（严守无 JS 注入样式红线）。
+4. **门面翻新与隐私清理**：把含私人文件夹名的旧内部原型 `demo/` 与含个人背景信息的 `docs/writer-handoff.json` 归档至 `~/_archive_20261209/galaxy-view/` 后移出公开仓；用 `0.7.0` 真实引擎 + 公开 3,200 篇书单库产出 `docs/assets/`（`hero-galaxy.jpg`、`presets-showcase.jpg`、`galaxy-preview.gif`），全面翻新中英双语 README 并把 Live 3D Demo 统一导流至 `https://ricksi.com/projects/galaxy-view`。
+
+### 关键决策与被否决的备选
+- **#21 Local Graph View 排期至 `0.8.0` 而非塞进 `0.7.0`**：#22 对小红书新用户首印象致命，#23 与 PR #16 边界清晰半天可闭环；#21 涉及新视图类型与双 WebGL 上下文预算，拆版本能先让新老用户立刻受益。
+- **圆形星点纹理选 `DataTexture` 而非 `CanvasTexture`**：`document.createElement('canvas')` 会触发 `obsidianmd/prefer-create-el` 告警且破坏 `render/` 零 DOM 纯粹性；32×32 `DataTexture` 在 Node 单测可直接断言中心不透明/四角透明，且零 lint 告警。
+- **Demo 选个人站导流 + 仓内高质量静动图（方案 A），否决仓内再维护独立 HTML Demo（方案 B）**：消除重复维护面并把 GitHub/小红书流量汇聚到 `ricksi.com/projects/galaxy-view`。
+
+### 当前状态
+- 分支 `release/0.7.0`：`npm test` 20/20 文件 147/147 项全绿；`npm run lint` 0 error（仅 2 条既有 warning）；`npm run build` 通过，`dist/main.js`（809 KB）零开发期命令残留；18 篇小库 WebGL 渲染图目视验收通过。
+- 版本号已同步升至 `0.7.0`（`manifest.json` / `package.json` / `versions.json`）。
+
+### 未尽事项与已知问题
+- 需同步推送并合入 `main`、推 `0.7.0` tag 触发 CI 发布、更新 GitHub Repo `description`/`homepage`/`topics` 并收尾开放 Issue/PR（#22/#23/PR #16/PR #8/#14/#6/#21）。
+- `0.8.0` 待立项实现 #21 Local Graph View。
+
+### 文件级变更清单
+- 新增：`src/overlay/adaptiveLabels.ts`、`tests/starfield.test.ts`、`tests/adaptiveLabels.test.ts`、`docs/assets/hero-galaxy.jpg`、`docs/assets/presets-showcase.jpg`、`docs/assets/galaxy-preview.gif`
+- 修改：`src/render/starfield.ts`、`src/render/AggregateRenderer.ts`、`src/render/palette.ts`、`src/data/GraphStore.ts`、`src/overlay/OverlayManager.ts`、`src/overlay/ControlPanel.ts`、`src/view/GraphController.ts`、`src/settings.ts`、`src/settings/SettingsTab.ts`、`src/i18n/{en,zh,de,es,it,pt}.ts`、`styles.css`、`tests/palette.test.ts`、`tests/settingsMerge.test.ts`、`README.md`、`README.zh.md`、`docs/社区巡检.md`、`docs/发布指南.md`、`manifest.json`、`package.json`、`package-lock.json`、`versions.json`
+- 移除（已先归档至 `~/_archive_20261209/galaxy-view/`）：`demo/*`、`docs/writer-handoff.json`
+
+---
+
 ## 2026-07-16 · 发布 0.5.0：文件夹图例过滤 + 图体居中 + 配色撞色修复（首次真机眼验）
 
 ### 做了什么

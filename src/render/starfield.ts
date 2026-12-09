@@ -1,4 +1,39 @@
-import { BufferAttribute, BufferGeometry, Color, Group, Points, PointsMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, Points, PointsMaterial, RGBAFormat } from 'three';
+
+/**
+ * 32×32 径向渐变圆形星点纹理（issue #22）：
+ * 裸 PointsMaterial 在 WebGL 里按硬边正方形光栅化；小库相机离浮星极近时会被放大成满屏像素方块。
+ * 用纯 DataTexture 挂上柔边圆盘纹理：零 DOM 依赖、零额外 draw call、小库/大库全端圆形一致。
+ */
+export function createStarDiscTexture(): DataTexture {
+	const size = 32;
+	const data = new Uint8Array(size * size * 4);
+	const half = (size - 1) / 2;
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const dx = (x - half) / half;
+			const dy = (y - half) / half;
+			const d = Math.hypot(dx, dy);
+			const alpha = d >= 1 ? 0 : d <= 0.22 ? 1 : Math.pow((1 - d) / 0.78, 1.7);
+			const i = (y * size + x) * 4;
+			data[i] = 255;
+			data[i + 1] = 255;
+			data[i + 2] = 255;
+			data[i + 3] = Math.round(alpha * 255);
+		}
+	}
+	const tex = new DataTexture(data, size, size, RGBAFormat);
+	tex.magFilter = LinearFilter;
+	tex.minFilter = LinearFilter;
+	tex.needsUpdate = true;
+	return tex;
+}
+
+/** 空间浮星世界尺寸随图体积缩放（issue #22）：3k 大库维持 ~2.4，18 篇小库自动收小不抢节点。 */
+export function fieldStarSize(volumeRadius: number): number {
+	const safeR = Number.isFinite(volumeRadius) && volumeRadius > 0 ? volumeRadius : 100;
+	return Math.min(Math.max(safeR * 0.0052, 0.55), 2.8);
+}
 
 // 星空：3 个尺寸级 = 3 个 draw call（视觉规格 §1.2）；球壳分布近似无穷远
 const CLASSES = [
@@ -27,6 +62,7 @@ export function disposeStarfield(group: Group): void {
 	for (const child of group.children) {
 		const p = child as Points<BufferGeometry, PointsMaterial>;
 		p.geometry.dispose();
+		p.material.map?.dispose();
 		p.material.dispose();
 	}
 }
@@ -103,11 +139,13 @@ export function buildFieldStars(volumeRadius: number, density: number, scale = 1
 	geo.setAttribute('position', new BufferAttribute(pos, 3));
 	geo.setAttribute('color', new BufferAttribute(col, 3));
 	const mat = new PointsMaterial({
-		size: 2.4,
+		size: fieldStarSize(volumeRadius),
 		sizeAttenuation: true,
+		map: createStarDiscTexture(),
+		alphaTest: 0.02,
 		vertexColors: true,
 		transparent: true,
-		opacity: 0.6,
+		opacity: 0.65,
 		depthWrite: false,
 	});
 	const points = new Points(geo, mat);
@@ -144,11 +182,13 @@ export function buildStarfield(shellRadius: number, scale = 1): { group: Group; 
 		geo.setAttribute('position', new BufferAttribute(pos, 3));
 		geo.setAttribute('color', new BufferAttribute(col, 3));
 		const mat = new PointsMaterial({
-			size: cls.size,
+			size: cls.size * 1.45,
 			sizeAttenuation: false,
+			map: createStarDiscTexture(),
+			alphaTest: 0.02,
 			vertexColors: true,
 			transparent: true,
-			opacity: 0.55,
+			opacity: 0.62,
 			depthWrite: false,
 		});
 		const points = new Points(geo, mat);

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { assignFolderHues, fallbackColorFn, folderColor, folderCoveredByGroups, makeTagColorFn } from '../src/render/palette';
+import {
+	assignFolderHues,
+	colorGroupsNeedTags,
+	fallbackColorFn,
+	folderColor,
+	folderCoveredByGroups,
+	makeNodeColorFn,
+	makeTagColorFn,
+} from '../src/render/palette';
 import type { GraphNode } from '../src/types';
 
 // 注意：three 的 setHSL 在线性空间算、getHexString 转回 sRGB，故色值不是朴素 HSL→RGB 的结果
@@ -126,5 +134,48 @@ describe('makeTagColorFn', () => {
 	it('无标签笔记回落既有文件夹配色', () => {
 		const node = note('plain.md', []);
 		expect(makeTagColorFn(fallbackColorFn)(node).getHex()).toBe(fallbackColorFn(node).getHex());
+	});
+});
+
+describe('makeNodeColorFn (#23 2D 图谱配色导入修复)', () => {
+	const mk = (id: string, name: string, folderTop: string, tags: string[] = []): GraphNode => ({
+		id,
+		name,
+		folderTop,
+		degree: 1,
+		inDegree: 1,
+		outDegree: 0,
+		fileSize: 100,
+		tags,
+		unresolved: false,
+		tag: false,
+	});
+
+	it('支持带引号的含空格路径 path:"Daily Notes" 与大小写不敏感匹配', () => {
+		const groups = [
+			{ query: 'path:"Daily Notes"', color: '#ff5500' },
+			{ query: 'path:projects/active', color: '#00cc88' },
+		];
+		const fn = makeNodeColorFn(groups);
+		expect(`#${fn(mk('Daily Notes/2026-12-09.md', '2026-12-09', 'Daily Notes')).getHexString()}`).toBe('#ff5500');
+		expect(`#${fn(mk('Projects/Active/Spec.md', 'Spec', 'Projects')).getHexString()}`).toBe('#00cc88');
+		expect(folderCoveredByGroups('Daily Notes', groups)).toBe(true);
+		// 子目录规则不应把整个顶层 Projects 标成已覆盖
+		expect(folderCoveredByGroups('Projects', groups)).toBe(false);
+	});
+
+	it('支持 tag:/#tag（含子标签）、file: 与 -取反复合查询', () => {
+		const groups = [
+			{ query: 'tag:#work', color: '#3366ff' },
+			{ query: 'file:"Index"', color: '#ffcc00' },
+			{ query: 'path:Notes -file:Draft', color: '#aa44ff' },
+		];
+		const fn = makeNodeColorFn(groups);
+		expect(`#${fn(mk('Other/Task.md', 'Task', 'Other', ['#work/q4'])).getHexString()}`).toBe('#3366ff');
+		expect(`#${fn(mk('Other/Index.md', 'Index', 'Other')).getHexString()}`).toBe('#ffcc00');
+		expect(`#${fn(mk('Notes/Final.md', 'Final', 'Notes')).getHexString()}`).toBe('#aa44ff');
+		expect(`#${fn(mk('Notes/Draft.md', 'Draft', 'Notes')).getHexString()}`).not.toBe('#aa44ff');
+		expect(colorGroupsNeedTags(groups)).toBe(true);
+		expect(colorGroupsNeedTags([{ query: 'path:"Daily Notes"', color: '#ff5500' }])).toBe(false);
 	});
 });

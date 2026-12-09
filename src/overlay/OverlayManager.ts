@@ -4,6 +4,15 @@ import type { GraphData, GraphNode } from '../types';
 import type { AggregateRenderer } from '../render/AggregateRenderer';
 import { getLang, t } from '../i18n';
 import { isMarkdownFile } from '../data/graphFiles';
+import {
+	ADAPTIVE_TIER_PX,
+	MAX_ADAPTIVE_SCAN,
+	adaptiveLabelBudget,
+	adaptiveLabelTier,
+	labelBox,
+	labelBoxesOverlap,
+	type LabelBox,
+} from './adaptiveLabels';
 
 
 
@@ -17,11 +26,13 @@ export interface OverlayCallbacks {
 
 /**
  * DOM 浮层（NASA 模式：标签和卡片不进画布）。
- * 硬预算：枢纽 14 + hover 1 + 邻居 ≤20 + 卡片 1 —— 每帧 ≤36 次投影，可忽略。
+ * 默认模式保持固定枢纽硬预算；缩放标签模式（可选，默认关闭）低频节流重选可见标签、
+ * 限制单轮扫描上限并复用 DOM 节点池，聚焦/Tag Lens 下自动跳过被调暗的背景节点。
  */
 export class OverlayManager {
 	private root: HTMLElement;
 	private hubEls: { index: number; el: HTMLElement }[] = [];
+	private labelPool: HTMLElement[] = [];
 	private neighborEls: { index: number; el: HTMLElement }[] = [];
 	private hoverEl: HTMLElement;
 	private hoverIndex = -1;
@@ -35,6 +46,10 @@ export class OverlayManager {
 	private hubBudget = 14;
 	private neighborBudget = 20;
 	private mobileCard = false;
+	private adaptiveLabels = false;
+	private rankedLabels: { index: number; node: GraphNode }[] = [];
+	private lastAdaptiveRefresh = -Infinity;
+	private focusFilter: ((index: number) => boolean) | null = null;
 
 	constructor(
 		parent: HTMLElement,
@@ -54,24 +69,100 @@ export class OverlayManager {
 		this.hubBudget = hub;
 		this.neighborBudget = neighbor;
 		this.mobileCard = mobileCard;
-		this.setData(this.data, this.graphRadius);
+		this.rebuildHubLabels();
 	}
 
 	setData(data: GraphData, graphRadius: number): void {
 		this.data = data;
 		this.graphRadius = graphRadius;
-		for (const h of this.hubEls) h.el.remove();
-		this.hubEls = [...data.nodes.entries()]
+		this.rankedLabels = [...data.nodes.entries()]
 			.filter(([, n]) => !n.unresolved)
-			.sort((a, b) => b[1].degree - a[1].degree)
-			.slice(0, this.hubBudget)
-			.map(([index, n]) => ({
-				index,
-				el: this.root.createDiv({ cls: 'gx-label gx-label-hub', text: n.name }),
-			}));
+			.sort((a, b) => b[1].degree - a[1].degree || a[1].name.localeCompare(b[1].name))
+			.map(([index, node]) => ({ index, node }));
+		this.rebuildHubLabels();
 		// 数据重建后旧索引失效，清掉依赖索引的状态
 		this.setHover(-1);
 		this.setSelection(-1, new Set());
+	}
+
+	setAdaptiveLabels(enabled: boolean): void {
+		if (this.adaptiveLabels === enabled) return;
+		this.adaptiveLabels = enabled;
+		this.rebuildHubLabels();
+	}
+
+	/** 聚焦模式或 Tag Lens 激活时传入可见性谓词，避免被调暗的背景节点标签干扰焦点。 */
+	setFocusFilter(predicate: ((index: number) => boolean) | null): void {
+		this.focusFilter = predicate;
+		this.lastAdaptiveRefresh = -Infinity;
+	}
+
+	private clearLabelTiers(el: HTMLElement): void {
+		el.removeClass('gx-label-major', 'gx-label-t0', 'gx-label-t1', 'gx-label-t2', 'gx-label-t3', 'gx-label-t4');
+	}
+
+	private acquireHubEl(text: string): HTMLElement {
+		const el = this.labelPool.pop() ?? this.root.createDiv({ cls: 'gx-label gx-label-hub' });
+		el.setText(text);
+		el.show();
+		return el;
+	}
+
+	private releaseHubEl(el: HTMLElement): void {
+		this.clearLabelTiers(el);
+		el.hide();
+		this.labelPool.push(el);
+	}
+
+	private rebuildHubLabels(): void {
+		for (const h of this.hubEls) this.releaseHubEl(h.el);
+		this.hubEls = [];
+		this.lastAdaptiveRefresh = -Infinity;
+		if (this.adaptiveLabels) return;
+		this.hubEls = this.rankedLabels.slice(0, this.hubBudget).map(({ index, node }) => ({
+			index,
+			el: this.acquireHubEl(node.name),
+		}));
+	}
+
+	/** 低频（120ms）节流重选可见标签；单轮扫描有硬上限且复用 DOM 节点池，位置仍每帧更新。 */
+	private refreshAdaptiveLabels(w: number, h: number, cameraDistance: number, now: number): void {
+		if (!this.adaptiveLabels || now - this.lastAdaptiveRefresh < 120) return;
+		this.lastAdaptiveRefresh = now;
+		const overviewDistance = Math.max(this.graphRadius * 2.6, 1);
+		const zoom = overviewDistance / Math.max(cameraDistance, 1);
+		const budget = adaptiveLabelBudget(this.rankedLabels.length, this.hubBudget, zoom);
+		const excluded = new Set(this.neighborEls.map((e) => e.index));
+		if (this.hoverIndex >= 0) excluded.add(this.hoverIndex);
+		if (this.cardIndex >= 0) excluded.add(this.cardIndex);
+
+		const occupied: LabelBox[] = [];
+		const selected: { index: number; node: GraphNode; major: boolean; tier: 0 | 1 | 2 | 3 | 4 }[] = [];
+		const maxDegree = this.rankedLabels[0]?.node.degree ?? 1;
+		const scanCap = Math.min(this.rankedLabels.length, MAX_ADAPTIVE_SCAN);
+		for (let rank = 0; rank < scanCap && selected.length < budget; rank++) {
+			const candidate = this.rankedLabels[rank];
+			if (!candidate || excluded.has(candidate.index)) continue;
+			if (this.focusFilter && !this.focusFilter(candidate.index)) continue;
+			const p = this.renderer.projectNode(candidate.index, w, h);
+			if (p.behind || p.x < 4 || p.x > w - 4 || p.y < 30 || p.y > h - 4) continue;
+			const tier = adaptiveLabelTier(candidate.node.degree, maxDegree);
+			const box = labelBox(candidate.node.name, p.x, p.y, ADAPTIVE_TIER_PX[tier]);
+			if (occupied.some((other) => labelBoxesOverlap(box, other))) continue;
+			occupied.push(box);
+			selected.push({ ...candidate, major: rank < this.hubBudget, tier });
+		}
+
+		const previous = new Map(this.hubEls.map((item) => [item.index, item.el]));
+		this.hubEls = selected.map(({ index, node, major, tier }) => {
+			const el = previous.get(index) ?? this.acquireHubEl(node.name);
+			previous.delete(index);
+			this.clearLabelTiers(el);
+			el.addClass(`gx-label-t${tier}`);
+			if (major) el.addClass('gx-label-major');
+			return { index, el };
+		});
+		for (const el of previous.values()) this.releaseHubEl(el);
 	}
 
 	setHover(index: number): void {
@@ -242,17 +333,26 @@ export class OverlayManager {
 	}
 
 	/** 每帧：投影所有被追踪节点，translate3d 定位（GPU 合成，无重排） */
-	update(w: number, h: number): void {
+	update(w: number, h: number, cameraDistance = this.graphRadius * 2.6, now = performance.now()): void {
+		this.refreshAdaptiveLabels(w, h, cameraDistance, now);
 		const far = this.graphRadius * 2.6;
 		const near = this.graphRadius * 1.2;
 		for (const { index, el } of this.hubEls) {
+			if (this.focusFilter && !this.focusFilter(index)) {
+				el.setCssProps({ opacity: '0' });
+				continue;
+			}
 			const p = this.renderer.projectNode(index, w, h);
 			if (p.behind || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
 				el.setCssProps({ opacity: '0' });
 				continue;
 			}
 			const dist = this.renderer.cameraDistanceTo(index);
-			const a = Math.min(Math.max((far - dist) / (far - near), 0), 1);
+			const a = this.adaptiveLabels
+				? el.hasClass('gx-label-major')
+					? 0.96
+					: 0.82
+				: Math.min(Math.max((far - dist) / (far - near), 0), 1);
 			el.style.opacity = a.toFixed(2);
 			el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${(p.y - 14).toFixed(1)}px, 0)`;
 		}
@@ -280,7 +380,9 @@ export class OverlayManager {
 	dispose(): void {
 		this.root.remove();
 		this.hubEls = [];
+		this.labelPool = [];
 		this.neighborEls = [];
+		this.focusFilter = null;
 	}
 }
 

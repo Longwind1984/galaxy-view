@@ -276,6 +276,16 @@
 	font-weight: 600;
 }
 
+.gx-label-major {
+	font-weight: 600;
+}
+
+.gx-label-t0 { font-size: 10px; }
+.gx-label-t1 { font-size: 11px; }
+.gx-label-t2 { font-size: 12.5px; }
+.gx-label-t3 { font-size: 14px; }
+.gx-label-t4 { font-size: 15px; }
+
 .gx-card {
 	position: absolute;
 	top: 0;

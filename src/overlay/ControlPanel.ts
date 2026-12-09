@@ -15,6 +15,7 @@ export interface ControlPanelCallbacks {
 	onBloom: () => void;
 	onPhysics: () => void;
 	onLook: () => void;
+	onAdaptiveLabels: (on: boolean) => void;
 	onSpace: () => void;
 	onCruise: (on: boolean) => void;
 	onCruiseSpeed: () => void;
@@ -97,6 +98,8 @@ export class ControlPanel {
 	private tagHubsBtn: HTMLButtonElement | null = null;
 	private tagHubSliderHost: HTMLElement | null = null;
 	private sizeByBtn: HTMLButtonElement | null = null;
+	private adaptiveLabelsBtn: HTMLButtonElement | null = null;
+	private themeSel: HTMLSelectElement | null = null;
 	private starfieldBtn: HTMLButtonElement | null = null;
 	private tourPlayBtn: HTMLButtonElement | null = null;
 	private presetHost: HTMLElement | null = null;
@@ -198,7 +201,17 @@ export class ControlPanel {
 			this.sizeByBtn?.setText(this.sizeByLabel());
 			this.tracked(cb.onSizeBy);
 		});
+		const labelsRow = lookSec.createDiv({ cls: 'galaxy-panel-row' });
+		this.adaptiveLabelsBtn = labelsRow.createEl('button', { text: this.adaptiveLabelsLabel() });
+		this.adaptiveLabelsBtn.toggleClass('is-on', s.adaptiveLabels);
+		this.adaptiveLabelsBtn.addEventListener('click', () => {
+			s.adaptiveLabels = !s.adaptiveLabels;
+			this.adaptiveLabelsBtn?.setText(this.adaptiveLabelsLabel());
+			this.adaptiveLabelsBtn?.toggleClass('is-on', s.adaptiveLabels);
+			this.tracked(() => cb.onAdaptiveLabels(s.adaptiveLabels));
+		});
 		const themeSel = lookSec.createEl('select', { cls: 'gx-theme-select' });
+		this.themeSel = themeSel;
 		const customOpt = themeSel.createEl('option', { text: t('look.theme.placeholder'), value: '' });
 		customOpt.disabled = true;
 		for (const th of COLOR_THEMES) themeSel.createEl('option', { text: th.name, value: th.id });
@@ -741,6 +754,9 @@ export class ControlPanel {
 	private starfieldLabel(): string {
 		return this.settings.showStarfield ? t('look.starfield.on') : t('look.starfield.off');
 	}
+	private adaptiveLabelsLabel(): string {
+		return this.settings.adaptiveLabels ? t('look.adaptiveLabels.on') : t('look.adaptiveLabels.off');
+	}
 	private unresolvedLabel(): string {
 		return this.settings.showUnresolved ? t('adv.unresolved.on') : t('adv.unresolved.off');
 	}
@@ -766,6 +782,11 @@ export class ControlPanel {
 		this.tagBtn?.setText(this.tagLabel());
 		this.refreshTags();
 		this.sizeByBtn?.setText(this.sizeByLabel());
+		this.adaptiveLabelsBtn?.setText(this.adaptiveLabelsLabel());
+		this.adaptiveLabelsBtn?.toggleClass('is-on', this.settings.adaptiveLabels);
+		if (this.themeSel) {
+			this.themeSel.value = COLOR_THEMES.some((th) => th.id === this.settings.colorTheme) ? this.settings.colorTheme : '';
+		}
 		this.starfieldBtn?.setText(this.starfieldLabel());
 		this.buildPresets();
 		this.refreshMarkers();

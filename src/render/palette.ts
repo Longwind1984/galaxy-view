@@ -6,21 +6,120 @@ import { primaryTag } from '../data/tagLens';
 
 export type NodeColorFn = (node: GraphNode) => Color;
 
+interface ColorTerm {
+	negated: boolean;
+	kind: 'path' | 'file' | 'tag' | 'any';
+	value: string; // 已去引号、转小写
+}
+
+interface ParsedColorGroup {
+	terms: ColorTerm[];
+	color: Color;
+}
+
+function unquote(s: string): string {
+	const t = s.trim();
+	if (t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")))) {
+		return t.slice(1, -1);
+	}
+	return t;
+}
+
+/**
+ * 解析 Obsidian 2D 图谱颜色组查询（issue #23）：
+ * 支持带引号含空格路径（path:"Daily Notes"）、大小写不敏感、file:、tag:/#tag、-取反与空格隐式 AND。
+ */
+function parseColorQuery(raw: string): ColorTerm[] {
+	const tokens: string[] = [];
+	let cur = '';
+	let quote: '"' | "'" | null = null;
+	for (let i = 0; i < raw.length; i++) {
+		const ch = raw[i]!;
+		if (quote) {
+			cur += ch;
+			if (ch === quote) quote = null;
+		} else if (ch === '"' || ch === "'") {
+			quote = ch;
+			cur += ch;
+		} else if (/\s/.test(ch)) {
+			if (cur) {
+				tokens.push(cur);
+				cur = '';
+			}
+		} else {
+			cur += ch;
+		}
+	}
+	if (cur) tokens.push(cur);
+
+	const terms: ColorTerm[] = [];
+	for (const tok of tokens) {
+		const negated = tok.startsWith('-') && tok.length > 1;
+		const body = unquote(negated ? tok.slice(1) : tok).trim();
+		if (!body) continue;
+		const lower = body.toLowerCase();
+		if (lower.startsWith('path:')) {
+			const val = unquote(body.slice(5)).trim().replace(/^\/+/, '').toLowerCase();
+			if (val) terms.push({ negated, kind: 'path', value: val });
+		} else if (lower.startsWith('file:')) {
+			const val = unquote(body.slice(5)).trim().toLowerCase();
+			if (val) terms.push({ negated, kind: 'file', value: val });
+		} else if (lower.startsWith('tag:')) {
+			const rawTag = unquote(body.slice(4)).trim().toLowerCase();
+			const val = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+			if (val.length > 1) terms.push({ negated, kind: 'tag', value: val });
+		} else if (body.startsWith('#') && body.length > 1) {
+			terms.push({ negated, kind: 'tag', value: body.toLowerCase() });
+		} else {
+			terms.push({ negated, kind: 'any', value: lower });
+		}
+	}
+	return terms;
+}
+
+function matchesTerm(node: GraphNode, term: ColorTerm): boolean {
+	let hit = false;
+	if (term.kind === 'path') {
+		hit = node.id.toLowerCase().includes(term.value);
+	} else if (term.kind === 'file') {
+		const id = node.id.toLowerCase();
+		const slash = id.lastIndexOf('/');
+		const basename = slash >= 0 ? id.slice(slash + 1) : id;
+		hit = node.name.toLowerCase().includes(term.value) || basename.includes(term.value);
+	} else if (term.kind === 'tag') {
+		hit = node.tags.some((tg) => {
+			const low = tg.toLowerCase();
+			return low === term.value || low.startsWith(`${term.value}/`);
+		});
+	} else {
+		hit = node.id.toLowerCase().includes(term.value) || node.name.toLowerCase().includes(term.value);
+	}
+	return term.negated ? !hit : hit;
+}
+
+function matchesGroup(node: GraphNode, group: ParsedColorGroup): boolean {
+	return group.terms.length > 0 && group.terms.every((t) => matchesTerm(node, t));
+}
+
+/** 判断颜色组里是否含 tag:/# 规则（用于按需读取标签元数据，无规则时保持零标签读取成本） */
+export function colorGroupsNeedTags(groups: readonly ColorGroup[]): boolean {
+	return groups.some((g) => parseColorQuery(g.query).some((t) => t.kind === 'tag'));
+}
+
 /**
  * 用户的 2D 图谱配色 → 节点调色函数。
- * 语义对齐自带图谱：path: 前缀匹配、自上而下首个命中生效；无命中走 hash 回退调色板。
+ * 语义对齐自带图谱：自上而下首个命中生效，大小写不敏感，支持 path:"带空格目录" / file: / tag: / -取反；无命中走回退调色板。
  */
 export function makeNodeColorFn(groups: ColorGroup[]): NodeColorFn {
-	const parsed = groups.map((g) => ({
-		prefix: g.query.startsWith('path:') ? g.query.slice(5).trim() : null,
-		raw: g.query,
+	const parsed: ParsedColorGroup[] = groups.map((g) => ({
+		terms: parseColorQuery(g.query),
 		color: new Color(g.color),
 	}));
 	return (node) => {
 		if (node.tag) return TAG;
 		if (node.unresolved) return UNRESOLVED;
 		for (const g of parsed) {
-			if (g.prefix !== null ? node.id.startsWith(g.prefix) : node.id.includes(g.raw)) return g.color;
+			if (matchesGroup(node, g)) return g.color;
 		}
 		return folderColor(node.folderTop, false);
 	};
@@ -84,13 +183,16 @@ export function assignFolderHues(foldersByCount: readonly string[], covered: (fo
 	}
 }
 
-/** 判断顶层文件夹是否已被某个配色组吃掉（语义对齐 makeNodeColorFn 的匹配规则） */
+/** 判断顶层文件夹是否已被某个配色组整组吃掉（语义对齐 makeNodeColorFn；tag:/file:/取反只覆盖局部，不占文件夹色槽） */
 export function folderCoveredByGroups(folder: string, groups: readonly ColorGroup[]): boolean {
+	if (!folder) return false;
+	const folderPrefix = `${folder.toLowerCase()}/`;
 	return groups.some((g) => {
-		const q = g.query.startsWith('path:') ? g.query.slice(5).trim() : null;
-		if (q === null) return folder.includes(g.query);
-		// 组前缀匹配的是 node.id（完整路径）；文件夹被覆盖 ⟺ 该文件夹下的任意路径都以此前缀开头
-		return `${folder}/`.startsWith(q) || folder === q.replace(/\/$/, '');
+		const terms = parseColorQuery(g.query);
+		if (terms.length !== 1) return false;
+		const term = terms[0]!;
+		if (term.negated || (term.kind !== 'path' && term.kind !== 'any')) return false;
+		return folderPrefix.includes(term.value);
 	});
 }
 

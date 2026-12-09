@@ -23,7 +23,7 @@
 - 自动化校验全绿：`npm test` 20/20 文件 147/147 项通过；`npm run lint` 0 error（仅 2 条既有 warning）；`npm run build` 通过，`dist/main.js` 零开发期命令残留；18 篇小库 WebGL 渲染图目视验收通过；#22/#23 已由提交自动关闭。
 
 ### 未尽事项与已知问题
-- 本机 `gh` CLI keyring token 仍被 GitHub 拒绝（`The token in keyring is invalid`），因此需 Rick 在终端执行 `gh auth refresh -h github.com` 后跑一遍已准备好的收口脚本，完成仓库 `description`/`homepage`/`topics` 更新以及 #22/#23/PR #16/PR #8/#14/#6/#21 的社区回复与关闭。
+- GitHub 门面（description / homepage / 7 个 topics）与 7 条社区项收口均已线上生效（开放项 7 → 2，仅保留 #14 待复测与 #21 `0.8.0` 排期）。
 - `fleet` 远端（`win11-wsl`）发版时离线，上线后可补 `git push fleet main 0.7.0`。
 - `0.8.0` 待立项实现 #21 Local Graph View。
 
